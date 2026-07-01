@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎬 IMDB Top 250 Movie Picker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #0f0f1a; color: #e8e0f0; min-height: 100vh; }
+
+  header { background: linear-gradient(135deg, #1a0a2e 0%, #2d1050 50%, #1a0a2e 100%); padding: 2rem 1.5rem 1.5rem; text-align: center; border-bottom: 1px solid #4a2080; }
+  header h1 { font-size: 2rem; font-weight: 700; color: #f0c0e0; letter-spacing: 0.02em; }
+  header p { color: #a080c0; font-size: 0.9rem; margin-top: 0.4rem; }
+
+  .controls { background: #16102a; padding: 1.2rem 1.5rem; border-bottom: 1px solid #2d1a50; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+  .controls input[type=text] { flex: 1; min-width: 180px; padding: 0.55rem 1rem; border-radius: 20px; border: 1px solid #4a2080; background: #0f0f1a; color: #e8e0f0; font-size: 0.9rem; outline: none; }
+  .controls input[type=text]:focus { border-color: #c060a0; }
+  .controls select { padding: 0.55rem 1rem; border-radius: 20px; border: 1px solid #4a2080; background: #0f0f1a; color: #e8e0f0; font-size: 0.9rem; outline: none; cursor: pointer; }
+  .controls select:focus { border-color: #c060a0; }
+
+  .btn { padding: 0.55rem 1.4rem; border-radius: 20px; border: none; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+  .btn-primary { background: linear-gradient(135deg, #8b2fc9, #c060a0); color: white; }
+  .btn-primary:hover { transform: scale(1.04); opacity: 0.92; }
+  .btn-secondary { background: #2d1a50; color: #d0a0e0; border: 1px solid #4a2080; }
+  .btn-secondary:hover { background: #3d2060; }
+
+  .stats-bar { background: #0f0f1a; padding: 0.6rem 1.5rem; font-size: 0.82rem; color: #806090; border-bottom: 1px solid #1e1035; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .stats-bar span { color: #c080e0; font-weight: 600; }
+
+  /* Random pick modal */
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(10,5,20,0.85); z-index: 100; align-items: center; justify-content: center; }
+  .overlay.show { display: flex; }
+  .pick-card { background: linear-gradient(160deg, #1e0d40, #2d1050); border: 1px solid #8b2fc9; border-radius: 20px; padding: 2rem; max-width: 420px; width: 90%; text-align: center; box-shadow: 0 0 60px rgba(139,47,201,0.3); }
+  .pick-card .rank { font-size: 0.8rem; color: #a060c0; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+  .pick-card .title { font-size: 1.6rem; font-weight: 700; color: #f0c0e0; margin-bottom: 0.4rem; line-height: 1.2; }
+  .pick-card .year { font-size: 0.95rem; color: #a080c0; margin-bottom: 0.75rem; }
+  .pick-card .rating { font-size: 1.1rem; margin-bottom: 0.5rem; }
+  .pick-card .genres { font-size: 0.85rem; color: #9070b0; margin-bottom: 1.5rem; }
+  .star { color: #f0c040; }
+  .pick-actions { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
+
+  /* Movie grid */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; padding: 1.2rem 1.5rem; }
+  .movie-card { background: #16102a; border: 1px solid #2a1545; border-radius: 14px; padding: 1rem 1.1rem; transition: border-color 0.2s, transform 0.15s; cursor: default; }
+  .movie-card:hover { border-color: #6030a0; transform: translateY(-2px); }
+  .movie-card.watched { border-color: #2a5030; background: #0f1a12; }
+  .movie-card.watchlist { border-color: #503020; background: #1a100a; }
+  .card-top { display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.5rem; }
+  .rank-badge { background: #2d1050; color: #c080e0; font-size: 0.75rem; font-weight: 700; padding: 2px 7px; border-radius: 8px; flex-shrink: 0; margin-top: 2px; }
+  .card-title { font-size: 0.97rem; font-weight: 600; color: #f0e0ff; line-height: 1.3; flex: 1; }
+  .card-meta { font-size: 0.8rem; color: #806090; display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+  .card-rating { color: #f0c040; font-weight: 600; }
+  .card-genre { background: #1e0d40; color: #a080c0; padding: 1px 7px; border-radius: 10px; font-size: 0.75rem; }
+  .card-actions { margin-top: 0.75rem; display: flex; gap: 0.5rem; }
+  .action-btn { flex: 1; padding: 4px 8px; border-radius: 10px; border: 1px solid #3a1a60; background: transparent; color: #a080c0; font-size: 0.75rem; cursor: pointer; transition: all 0.15s; }
+  .action-btn:hover { background: #2d1050; }
+  .action-btn.active-watched { background: #1a3d22; border-color: #2a6035; color: #70d090; }
+  .action-btn.active-watchlist { background: #3d2010; border-color: #7a4020; color: #e09050; }
+
+  .empty-state { text-align: center; padding: 4rem 2rem; color: #504060; }
+  .empty-state h3 { font-size: 1.2rem; margin-bottom: 0.5rem; color: #706080; }
+
+  @media (max-width: 600px) {
+    header h1 { font-size: 1.4rem; }
+    .grid { grid-template-columns: 1fr; padding: 0.8rem; }
+    .controls { padding: 0.8rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎬 IMDB Top 250 Movie Picker</h1>
+  <p>Browse, filter, track and randomly pick your next watch</p>
+</header>
+
+<div class="controls">
+  <input type="text" id="search" placeholder="🔍 Search movies..." oninput="filterMovies()">
+  <select id="genreFilter" onchange="filterMovies()">
+    <option value="">All genres</option>
+    <option value="Drama">Drama</option>
+    <option value="Crime">Crime</option>
+    <option value="Action">Action</option>
+    <option value="Adventure">Adventure</option>
+    <option value="Sci-Fi">Sci-Fi</option>
+    <option value="Thriller">Thriller</option>
+    <option value="Comedy">Comedy</option>
+    <option value="Animation">Animation</option>
+    <option value="Horror">Horror</option>
+    <option value="Romance">Romance</option>
+    <option value="Western">Western</option>
+    <option value="War">War</option>
+    <option value="Biography">Biography</option>
+    <option value="History">History</option>
+    <option value="Fantasy">Fantasy</option>
+    <option value="Mystery">Mystery</option>
+  </select>
+  <select id="decadeFilter" onchange="filterMovies()">
+    <option value="">All decades</option>
+    <option value="2020s">2020s</option>
+    <option value="2010s">2010s</option>
+    <option value="2000s">2000s</option>
+    <option value="1990s">1990s</option>
+    <option value="1980s">1980s</option>
+    <option value="1970s">1970s</option>
+    <option value="1960s">1960s</option>
+    <option value="pre1960">Before 1960</option>
+  </select>
+  <select id="statusFilter" onchange="filterMovies()">
+    <option value="">All movies</option>
+    <option value="unwatched">Not watched</option>
+    <option value="watched">Watched ✅</option>
+    <option value="watchlist">Watchlist 🔖</option>
+  </select>
+  <button class="btn btn-primary" onclick="pickRandom()">🎲 Pick one for me!</button>
+  <button class="btn btn-secondary" onclick="clearFilters()">Clear filters</button>
+</div>
+
+<div class="stats-bar" id="statsBar">
+  Showing <span id="countShown">250</span> of <span id="countTotal">250</span> movies &nbsp;·&nbsp;
+  Watched: <span id="countWatched">0</span> &nbsp;·&nbsp;
+  Watchlist: <span id="countWatchlist">0</span>
+</div>
+
+<!-- Random pick overlay -->
+<div class="overlay" id="overlay" onclick="closeOverlay(event)">
+  <div class="pick-card" id="pickCard">
+    <div class="rank" id="pickRank"></div>
+    <div class="title" id="pickTitle"></div>
+    <div class="year" id="pickYear"></div>
+    <div class="rating" id="pickRating"></div>
+    <div class="genres" id="pickGenres"></div>
+    <div class="pick-actions">
+      <button class="btn btn-primary" onclick="pickRandom()">🎲 Pick another</button>
+      <button class="btn btn-secondary" onclick="closeOverlay()">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="grid" id="movieGrid"></div>
+
+<script>
+const MOVIES = [
+  {rank:1,  title:"The Shawshank Redemption",      year:1994, rating:9.3, genres:["Drama"]},
+  {rank:2,  title:"The Godfather",                  year:1972, rating:9.2, genres:["Crime","Drama"]},
+  {rank:3,  title:"The Dark Knight",                year:2008, rating:9.0, genres:["Action","Crime","Drama"]},
+  {rank:4,  title:"The Godfather Part II",          year:1974, rating:9.0, genres:["Crime","Drama"]},
+  {rank:5,  title:"12 Angry Men",                   year:1957, rating:9.0, genres:["Crime","Drama"]},
+  {rank:6,  title:"Schindler's List",               year:1993, rating:9.0, genres:["Biography","Drama","History"]},
+  {rank:7,  title:"The Lord of the Rings: The Return of the King", year:2003, rating:9.0, genres:["Adventure","Drama","Fantasy"]},
+  {rank:8,  title:"Pulp Fiction",                   year:1994, rating:8.9, genres:["Crime","Drama"]},
+  {rank:9,  title:"The Lord of the Rings: The Fellowship of the Ring", year:2001, rating:8.9, genres:["Adventure","Drama","Fantasy"]},
+  {rank:10, title:"The Good, the Bad and the Ugly", year:1966, rating:8.8, genres:["Western"]},
+  {rank:11, title:"Forrest Gump",                   year:1994, rating:8.8, genres:["Drama","Romance"]},
+  {rank:12, title:"Inception",                      year:2010, rating:8.8, genres:["Action","Adventure","Sci-Fi"]},
+  {rank:13, title:"The Lord of the Rings: The Two Towers", year:2002, rating:8.8, genres:["Adventure","Drama","Fantasy"]},
+  {rank:14, title:"Fight Club",                     year:1999, rating:8.8, genres:["Drama"]},
+  {rank:15, title:"Star Wars: Episode V - The Empire Strikes Back", year:1980, rating:8.7, genres:["Action","Adventure","Fantasy"]},
+  {rank:16, title:"The Matrix",                     year:1999, rating:8.7, genres:["Action","Sci-Fi"]},
+  {rank:17, title:"Goodfellas",                     year:1990, rating:8.7, genres:["Biography","Crime","Drama"]},
+  {rank:18, title:"One Flew Over the Cuckoo's Nest",year:1975, rating:8.7, genres:["Drama"]},
+  {rank:19, title:"Se7en",                          year:1995, rating:8.6, genres:["Crime","Drama","Mystery"]},
+  {rank:20, title:"It's a Wonderful Life",          year:1946, rating:8.6, genres:["Drama","Fantasy","Romance"]},
+  {rank:21, title:"Seven Samurai",                  year:1954, rating:8.6, genres:["Action","Adventure","Drama"]},
+  {rank:22, title:"The Silence of the Lambs",       year:1991, rating:8.6, genres:["Crime","Drama","Thriller"]},
+  {rank:23, title:"Interstellar",                   year:2014, rating:8.7, genres:["Adventure","Drama","Sci-Fi"]},
+  {rank:24, title:"City of God",                    year:2002, rating:8.6, genres:["Crime","Drama"]},
+  {rank:25, title:"Saving Private Ryan",            year:1998, rating:8.6, genres:["Drama","War"]},
+  {rank:26, title:"The Green Mile",                 year:1999, rating:8.6, genres:["Crime","Drama","Fantasy"]},
+  {rank:27, title:"Life Is Beautiful",              year:1997, rating:8.6, genres:["Comedy","Drama","Romance"]},
+  {rank:28, title:"Terminator 2: Judgment Day",     year:1991, rating:8.6, genres:["Action","Sci-Fi"]},
+  {rank:29, title:"Star Wars: Episode IV - A New Hope", year:1977, rating:8.6, genres:["Action","Adventure","Fantasy"]},
+  {rank:30, title:"Back to the Future",             year:1985, rating:8.5, genres:["Adventure","Comedy","Sci-Fi"]},
+  {rank:31, title:"Spirited Away",                  year:2001, rating:8.6, genres:["Animation","Adventure","Fantasy"]},
+  {rank:32, title:"The Pianist",                    year:2002, rating:8.5, genres:["Biography","Drama","Music"]},
+  {rank:33, title:"Psycho",                         year:1960, rating:8.5, genres:["Horror","Mystery","Thriller"]},
+  {rank:34, title:"Parasite",                       year:2019, rating:8.5, genres:["Comedy","Drama","Thriller"]},
+  {rank:35, title:"Gladiator",                      year:2000, rating:8.5, genres:["Action","Adventure","Drama"]},
+  {rank:36, title:"The Lion King",                  year:1994, rating:8.5, genres:["Animation","Adventure","Drama"]},
+  {rank:37, title:"American History X",             year:1998, rating:8.5, genres:["Crime","Drama"]},
+  {rank:38, title:"The Departed",                   year:2006, rating:8.5, genres:["Crime","Drama","Thriller"]},
+  {rank:39, title:"Whiplash",                       year:2014, rating:8.5, genres:["Drama","Music"]},
+  {rank:40, title:"The Prestige",                   year:2006, rating:8.5, genres:["Drama","Mystery","Sci-Fi"]},
+  {rank:41, title:"Léon: The Professional",         year:1994, rating:8.5, genres:["Action","Crime","Drama"]},
+  {rank:42, title:"The Usual Suspects",             year:1995, rating:8.5, genres:["Crime","Mystery","Thriller"]},
+  {rank:43, title:"Grave of the Fireflies",         year:1988, rating:8.5, genres:["Animation","Drama","War"]},
+  {rank:44, title:"Casablanca",                     year:1942, rating:8.5, genres:["Drama","Romance","War"]},
+  {rank:45, title:"Harakiri",                       year:1962, rating:8.5, genres:["Action","Drama","Mystery"]},
+  {rank:46, title:"The Intouchables",               year:2011, rating:8.5, genres:["Biography","Comedy","Drama"]},
+  {rank:47, title:"Apocalypse Now",                 year:1979, rating:8.4, genres:["Drama","Mystery","War"]},
+  {rank:48, title:"Rear Window",                    year:1954, rating:8.4, genres:["Mystery","Thriller"]},
+  {rank:49, title:"Alien",                          year:1979, rating:8.4, genres:["Horror","Sci-Fi"]},
+  {rank:50, title:"Memento",                        year:2000, rating:8.4, genres:["Mystery","Thriller"]},
+  {rank:51, title:"Raiders of the Lost Ark",        year:1981, rating:8.4, genres:["Action","Adventure"]},
+  {rank:52, title:"WALL·E",                         year:2008, rating:8.4, genres:["Animation","Adventure","Family"]},
+  {rank:53, title:"Avengers: Infinity War",         year:2018, rating:8.4, genres:["Action","Adventure","Sci-Fi"]},
+  {rank:54, title:"The Lives of Others",            year:2006, rating:8.4, genres:["Drama","Mystery","Thriller"]},
+  {rank:55, title:"Cinema Paradiso",                year:1988, rating:8.4, genres:["Drama","Romance"]},
+  {rank:56, title:"Coco",                           year:2017, rating:8.4, genres:["Animation","Adventure","Comedy"]},
+  {rank:57, title:"Once Upon a Time in America",    year:1984, rating:8.4, genres:["Crime","Drama"]},
+  {rank:58, title:"Django Unchained",               year:2012, rating:8.4, genres:["Drama","Western"]},
+  {rank:59, title:"Avengers: Endgame",              year:2019, rating:8.4, genres:["Action","Adventure","Drama"]},
+  {rank:60, title:"Paths of Glory",                 year:1957, rating:8.4, genres:["Drama","War"]},
+  {rank:61, title:"Princess Mononoke",              year:1997, rating:8.4, genres:["Animation","Adventure","Fantasy"]},
+  {rank:62, title:"3 Idiots",                       year:2009, rating:8.4, genres:["Comedy","Drama"]},
+  {rank:63, title:"Your Name",                      year:2016, rating:8.4, genres:["Animation","Drama","Fantasy"]},
+  {rank:64, title:"Once Upon a Time in the West",   year:1968, rating:8.3, genres:["Western"]},
+  {rank:65, title:"Das Boot",                       year:1981, rating:8.3, genres:["Drama","Thriller","War"]},
+  {rank:66, title:"Singin' in the Rain",            year:1952, rating:8.3, genres:["Comedy","Musical","Romance"]},
+  {rank:67, title:"Sunset Blvd.",                   year:1950, rating:8.3, genres:["Drama","Film-Noir"]},
+  {rank:68, title:"Toy Story",                      year:1995, rating:8.3, genres:["Animation","Adventure","Comedy"]},
+  {rank:69, title:"All About Eve",                  year:1950, rating:8.3, genres:["Drama"]},
+  {rank:70, title:"The Great Dictator",             year:1940, rating:8.3, genres:["Comedy","Drama","War"]},
+  {rank:71, title:"Braveheart",                     year:1995, rating:8.3, genres:["Action","Biography","Drama"]},
+  {rank:72, title:"Taxi Driver",                    year:1976, rating:8.3, genres:["Crime","Drama","Thriller"]},
+  {rank:73, title:"Full Metal Jacket",              year:1987, rating:8.3, genres:["Drama","War"]},
+  {rank:74, title:"2001: A Space Odyssey",          year:1968, rating:8.3, genres:["Adventure","Sci-Fi"]},
+  {rank:75, title:"Joker",                          year:2019, rating:8.4, genres:["Crime","Drama","Thriller"]},
+  {rank:76, title:"Oldboy",                         year:2003, rating:8.3, genres:["Action","Drama","Mystery"]},
+  {rank:77, title:"Requiem for a Dream",            year:2000, rating:8.3, genres:["Drama"]},
+  {rank:78, title:"Toy Story 3",                    year:2010, rating:8.3, genres:["Animation","Adventure","Comedy"]},
+  {rank:79, title:"Eternal Sunshine of the Spotless Mind", year:2004, rating:8.3, genres:["Drama","Romance","Sci-Fi"]},
+  {rank:80, title:"Good Will Hunting",              year:1997, rating:8.3, genres:["Drama","Romance"]},
+  {rank:81, title:"The Hunt",                       year:2012, rating:8.3, genres:["Drama","Thriller"]},
+  {rank:82, title:"Amadeus",                        year:1984, rating:8.3, genres:["Biography","Drama","Music"]},
+  {rank:83, title:"Monty Python and the Holy Grail",year:1975, rating:8.2, genres:["Adventure","Comedy","Fantasy"]},
+  {rank:84, title:"Lawrence of Arabia",             year:1962, rating:8.3, genres:["Adventure","Biography","Drama"]},
+  {rank:85, title:"Scarface",                       year:1983, rating:8.3, genres:["Crime","Drama"]},
+  {rank:86, title:"American Beauty",                year:1999, rating:8.3, genres:["Drama"]},
+  {rank:87, title:"The Wolf of Wall Street",        year:2013, rating:8.2, genres:["Biography","Comedy","Crime"]},
+  {rank:88, title:"Bicycle Thieves",                year:1948, rating:8.3, genres:["Drama"]},
+  {rank:89, title:"Shutter Island",                 year:2010, rating:8.2, genres:["Mystery","Thriller"]},
+  {rank:90, title:"The Shining",                    year:1980, rating:8.4, genres:["Drama","Horror"]},
+  {rank:91, title:"Heat",                           year:1995, rating:8.3, genres:["Action","Crime","Drama"]},
+  {rank:92, title:"Reservoir Dogs",                 year:1992, rating:8.3, genres:["Crime","Drama","Thriller"]},
+  {rank:93, title:"On the Waterfront",              year:1954, rating:8.2, genres:["Crime","Drama","Romance"]},
+  {rank:94, title:"Snatch",                         year:2000, rating:8.2, genres:["Comedy","Crime"]},
+  {rank:95, title:"Up",                             year:2009, rating:8.2, genres:["Animation","Adventure","Comedy"]},
+  {rank:96, title:"A Clockwork Orange",             year:1971, rating:8.2, genres:["Crime","Sci-Fi"]},
+  {rank:97, title:"The Apartment",                  year:1960, rating:8.2, genres:["Comedy","Drama","Romance"]},
+  {rank:98, title:"A Beautiful Mind",               year:2001, rating:8.2, genres:["Biography","Drama"]},
+  {rank:99, title:"Indiana Jones and the Last Crusade", year:1989, rating:8.2, genres:["Action","Adventure"]},
+  {rank:100,title:"Vertigo",                        year:1958, rating:8.2, genres:["Mystery","Romance","Thriller"]},
+  {rank:101,title:"Ikiru",                          year:1952, rating:8.2, genres:["Drama"]},
+  {rank:102,title:"Taare Zameen Par",               year:2007, rating:8.2, genres:["Drama","Family"]},
+  {rank:103,title:"Come and See",                   year:1985, rating:8.2, genres:["Drama","Thriller","War"]},
+  {rank:104,title:"Double Indemnity",               year:1944, rating:8.2, genres:["Crime","Drama","Film-Noir"]},
+  {rank:105,title:"L.A. Confidential",              year:1997, rating:8.2, genres:["Crime","Mystery","Thriller"]},
+  {rank:106,title:"The Sting",                      year:1973, rating:8.2, genres:["Comedy","Crime","Drama"]},
+  {rank:107,title:"Witness for the Prosecution",    year:1957, rating:8.2, genres:["Crime","Drama","Mystery"]},
+  {rank:108,title:"Metroopolis",                    year:1927, rating:8.2, genres:["Drama","Sci-Fi"]},
+  {rank:109,title:"Some Like It Hot",               year:1959, rating:8.2, genres:["Comedy","Music","Romance"]},
+  {rank:110,title:"Dr. Strangelove",                year:1964, rating:8.2, genres:["Comedy","Sci-Fi","War"]},
+  {rank:111,title:"Pan's Labyrinth",                year:2006, rating:8.2, genres:["Drama","Fantasy","War"]},
+  {rank:112,title:"Shoah",                          year:1985, rating:8.2, genres:["Documentary","History","War"]},
+  {rank:113,title:"Downfall",                       year:2004, rating:8.2, genres:["Biography","Drama","History"]},
+  {rank:114,title:"Into the Wild",                  year:2007, rating:8.1, genres:["Adventure","Biography","Drama"]},
+  {rank:115,title:"The Great Escape",               year:1963, rating:8.2, genres:["Action","Adventure","Drama"]},
+  {rank:116,title:"No Country for Old Men",         year:2007, rating:8.2, genres:["Crime","Drama","Thriller"]},
+  {rank:117,title:"Ben-Hur",                        year:1959, rating:8.1, genres:["Adventure","Drama","History"]},
+  {rank:118,title:"Raging Bull",                    year:1980, rating:8.2, genres:["Biography","Drama","Sport"]},
+  {rank:119,title:"Ran",                            year:1985, rating:8.2, genres:["Action","Drama","War"]},
+  {rank:120,title:"Project Hail Mary",              year:2025, rating:8.3, genres:["Sci-Fi","Adventure","Drama"]},
+  {rank:121,title:"The Seventh Seal",               year:1957, rating:8.1, genres:["Drama","Fantasy"]},
+  {rank:122,title:"The Treasure of the Sierra Madre",year:1948,rating:8.2, genres:["Adventure","Drama","Western"]},
+  {rank:123,title:"Wild Strawberries",              year:1957, rating:8.1, genres:["Drama"]},
+  {rank:124,title:"Chinatown",                      year:1974, rating:8.1, genres:["Drama","Mystery","Thriller"]},
+  {rank:125,title:"The Wolf of Wall Street",        year:2013, rating:8.2, genres:["Biography","Comedy","Crime"]},
+  {rank:126,title:"Platoon",                        year:1986, rating:8.1, genres:["Drama","War"]},
+  {rank:127,title:"The Secret in Their Eyes",       year:2009, rating:8.2, genres:["Crime","Drama","Mystery"]},
+  {rank:128,title:"Blade Runner 2049",              year:2017, rating:8.0, genres:["Drama","Mystery","Sci-Fi"]},
+  {rank:129,title:"There Will Be Blood",            year:2007, rating:8.2, genres:["Drama"]},
+  {rank:130,title:"The Kid",                        year:1921, rating:8.2, genres:["Comedy","Drama","Family"]},
+  {rank:131,title:"Casino",                         year:1995, rating:8.2, genres:["Crime","Drama"]},
+  {rank:132,title:"Monsters, Inc.",                 year:2001, rating:8.1, genres:["Animation","Adventure","Comedy"]},
+  {rank:133,title:"Oppenheimer",                    year:2023, rating:8.3, genres:["Biography","Drama","History"]},
+  {rank:134,title:"Finding Nemo",                   year:2003, rating:8.2, genres:["Animation","Adventure","Comedy"]},
+  {rank:135,title:"The Bridge on the Drina",        year:1960, rating:8.1, genres:["Drama","War"]},
+  {rank:136,title:"Jurassic Park",                  year:1993, rating:8.2, genres:["Action","Adventure","Sci-Fi"]},
+  {rank:137,title:"The General",                    year:1926, rating:8.1, genres:["Action","Adventure","Comedy"]},
+  {rank:138,title:"The Truman Show",                year:1998, rating:8.2, genres:["Comedy","Drama","Sci-Fi"]},
+  {rank:139,title:"The Grand Budapest Hotel",       year:2014, rating:8.1, genres:["Adventure","Comedy","Crime"]},
+  {rank:140,title:"Mad Max: Fury Road",             year:2015, rating:8.1, genres:["Action","Adventure","Sci-Fi"]},
+  {rank:141,title:"My Neighbor Totoro",             year:1988, rating:8.1, genres:["Animation","Family","Fantasy"]},
+  {rank:142,title:"Stalker",                        year:1979, rating:8.1, genres:["Drama","Sci-Fi"]},
+  {rank:143,title:"Prisoners",                      year:2013, rating:8.1, genres:["Crime","Drama","Mystery"]},
+  {rank:144,title:"Barry Lyndon",                   year:1975, rating:8.1, genres:["Adventure","Drama","History"]},
+  {rank:145,title:"To Kill a Mockingbird",          year:1962, rating:8.2, genres:["Crime","Drama"]},
+  {rank:146,title:"Room",                           year:2015, rating:8.1, genres:["Drama","Thriller"]},
+  {rank:147,title:"In the Name of the Father",      year:1993, rating:8.1, genres:["Biography","Crime","Drama"]},
+  {rank:148,title:"Cidade dos Homens",              year:2007, rating:8.1, genres:["Crime","Drama"]},
+  {rank:149,title:"Hachi: A Dog's Tale",            year:2009, rating:8.1, genres:["Biography","Drama","Family"]},
+  {rank:150,title:"Spotlight",                      year:2015, rating:8.1, genres:["Biography","Crime","Drama"]},
+  {rank:151,title:"The Dark Knight Rises",          year:2012, rating:8.4, genres:["Action","Adventure"]},
+  {rank:152,title:"Top Gun: Maverick",              year:2022, rating:8.2, genres:["Action","Drama"]},
+  {rank:153,title:"2001: A Space Odyssey",          year:1968, rating:8.3, genres:["Adventure","Sci-Fi"]},
+  {rank:154,title:"The Big Lebowski",               year:1998, rating:8.1, genres:["Comedy","Crime"]},
+  {rank:155,title:"Three Billboards Outside Ebbing, Missouri", year:2017, rating:8.1, genres:["Crime","Drama"]},
+  {rank:156,title:"Before Sunrise",                 year:1995, rating:8.1, genres:["Drama","Romance"]},
+  {rank:157,title:"Catch Me If You Can",            year:2002, rating:8.1, genres:["Biography","Crime","Drama"]},
+  {rank:158,title:"The Lion",                       year:1962, rating:8.0, genres:["Drama"]},
+  {rank:159,title:"The Sixth Sense",                year:1999, rating:8.2, genres:["Drama","Mystery","Thriller"]},
+  {rank:160,title:"Million Dollar Baby",            year:2004, rating:8.1, genres:["Drama","Sport"]},
+  {rank:161,title:"Network",                        year:1976, rating:8.1, genres:["Drama"]},
+  {rank:162,title:"Blade Runner",                   year:1982, rating:8.1, genres:["Sci-Fi","Thriller"]},
+  {rank:163,title:"Mary and Max",                   year:2009, rating:8.1, genres:["Animation","Comedy","Drama"]},
+  {rank:164,title:"The Deer Hunter",                year:1978, rating:8.1, genres:["Drama","War"]},
+  {rank:165,title:"Rashomon",                       year:1950, rating:8.2, genres:["Crime","Drama","Mystery"]},
+  {rank:166,title:"The Big Short",                  year:2015, rating:7.8, genres:["Biography","Comedy","Drama"]},
+  {rank:167,title:"About Time",                     year:2013, rating:7.8, genres:["Comedy","Drama","Romance"]},
+  {rank:168,title:"The 400 Blows",                  year:1959, rating:8.1, genres:["Crime","Drama"]},
+  {rank:169,title:"Boyhood",                        year:2014, rating:7.9, genres:["Drama"]},
+  {rank:170,title:"The Handmaiden",                 year:2016, rating:8.1, genres:["Drama","Mystery","Romance"]},
+  {rank:171,title:"A Separation",                   year:2011, rating:8.3, genres:["Drama","Mystery","Thriller"]},
+  {rank:172,title:"La La Land",                     year:2016, rating:8.0, genres:["Comedy","Drama","Music"]},
+  {rank:173,title:"Klaus",                          year:2019, rating:8.1, genres:["Animation","Comedy","Family"]},
+  {rank:174,title:"Gone with the Wind",             year:1939, rating:8.2, genres:["Drama","History","Romance"]},
+  {rank:175,title:"Hacksaw Ridge",                  year:2016, rating:8.1, genres:["Biography","Drama","History"]},
+  {rank:176,title:"Howl's Moving Castle",           year:2004, rating:8.2, genres:["Animation","Adventure","Fantasy"]},
+  {rank:177,title:"Hotel Rwanda",                   year:2004, rating:8.1, genres:["Biography","Drama","History"]},
+  {rank:178,title:"The Battle of Algiers",          year:1966, rating:8.1, genres:["Drama","History","War"]},
+  {rank:179,title:"Andrei Rublev",                  year:1966, rating:8.1, genres:["Biography","Drama","History"]},
+  {rank:180,title:"Persona",                        year:1966, rating:8.1, genres:["Drama"]},
+  {rank:181,title:"My Father and My Son",           year:2005, rating:8.2, genres:["Drama"]},
+  {rank:182,title:"The Exorcist",                   year:1973, rating:8.1, genres:["Horror"]},
+  {rank:183,title:"Stand by Me",                    year:1986, rating:8.1, genres:["Adventure","Drama"]},
+  {rank:184,title:"1917",                           year:2019, rating:8.3, genres:["Drama","War"]},
+  {rank:185,title:"Dune",                           year:2021, rating:8.0, genres:["Action","Adventure","Drama"]},
+  {rank:186,title:"Edward Scissorhands",            year:1990, rating:7.9, genres:["Drama","Fantasy","Romance"]},
+  {rank:187,title:"Ran",                            year:1985, rating:8.2, genres:["Action","Drama","War"]},
+  {rank:188,title:"In Cold Blood",                  year:1967, rating:7.9, genres:["Biography","Crime","Drama"]},
+  {rank:189,title:"Midnight Cowboy",                year:1969, rating:7.8, genres:["Drama"]},
+  {rank:190,title:"The Secret Life of Walter Mitty",year:2013, rating:7.3, genres:["Adventure","Comedy","Drama"]},
+  {rank:191,title:"Neon Genesis Evangelion: The End of Evangelion", year:1997, rating:8.1, genres:["Animation","Action","Sci-Fi"]},
+  {rank:192,title:"Ran",                            year:1985, rating:8.2, genres:["Action","Drama","War"]},
+  {rank:193,title:"The Terminator",                 year:1984, rating:8.1, genres:["Action","Sci-Fi"]},
+  {rank:194,title:"Demon Slayer: Kimetsu No Yaiba Infinity Castle", year:2025, rating:8.7, genres:["Animation","Action","Fantasy"]},
+  {rank:195,title:"Chainsaw Man – The Movie: Reze Arc", year:2025, rating:8.3, genres:["Animation","Action"]},
+  {rank:196,title:"Logan",                          year:2017, rating:8.1, genres:["Action","Drama","Sci-Fi"]},
+  {rank:197,title:"The Secret Garden",              year:1993, rating:7.5, genres:["Drama","Family","Fantasy"]},
+  {rank:198,title:"Spider-Man: Into the Spider-Verse", year:2018, rating:8.4, genres:["Animation","Action","Adventure"]},
+  {rank:199,title:"Neon Genesis Evangelion",        year:1995, rating:8.5, genres:["Animation","Action","Sci-Fi"]},
+  {rank:200,title:"Black Swan",                     year:2010, rating:8.0, genres:["Drama","Horror","Mystery"]},
+  {rank:201,title:"Ip Man",                         year:2008, rating:8.1, genres:["Action","Biography","Drama"]},
+  {rank:202,title:"The Banshees of Inisherin",      year:2022, rating:7.7, genres:["Comedy","Drama"]},
+  {rank:203,title:"Tangled",                        year:2010, rating:7.7, genres:["Animation","Adventure","Comedy"]},
+  {rank:204,title:"About Schmidt",                  year:2002, rating:7.6, genres:["Comedy","Drama"]},
+  {rank:205,title:"Dune: Part Two",                 year:2024, rating:8.5, genres:["Action","Adventure","Drama"]},
+  {rank:206,title:"The Tale of Princess Kaguya",    year:2013, rating:8.1, genres:["Animation","Drama","Fantasy"]},
+  {rank:207,title:"The Father",                     year:2020, rating:8.1, genres:["Drama"]},
+  {rank:208,title:"Sound of Metal",                 year:2019, rating:7.8, genres:["Drama","Music"]},
+  {rank:209,title:"The Power of the Dog",           year:2021, rating:6.9, genres:["Drama","Western"]},
+  {rank:210,title:"Drive",                          year:2011, rating:7.8, genres:["Action","Drama","Thriller"]},
+  {rank:211,title:"Portrait of a Lady on Fire",     year:2019, rating:8.1, genres:["Drama","Romance"]},
+  {rank:212,title:"I Swear",                        year:2024, rating:8.2, genres:["Drama","Thriller"]},
+  {rank:213,title:"Weathering With You",            year:2019, rating:7.5, genres:["Animation","Drama","Fantasy"]},
+  {rank:214,title:"Another Round",                  year:2020, rating:7.7, genres:["Comedy","Drama"]},
+  {rank:215,title:"Inside Out",                     year:2015, rating:8.1, genres:["Animation","Adventure","Comedy"]},
+  {rank:216,title:"Marriage Story",                 year:2019, rating:7.9, genres:["Drama","Romance"]},
+  {rank:217,title:"The Lighthouse",                 year:2019, rating:7.5, genres:["Drama","Fantasy","Horror"]},
+  {rank:218,title:"Soul",                           year:2020, rating:8.1, genres:["Animation","Adventure","Comedy"]},
+  {rank:219,title:"Nomadland",                      year:2020, rating:7.3, genres:["Drama"]},
+  {rank:220,title:"Little Women",                   year:2019, rating:7.8, genres:["Drama","Romance"]},
+  {rank:221,title:"Klaus",                          year:2019, rating:8.1, genres:["Animation","Comedy","Family"]},
+  {rank:222,title:"The Mitchells vs. the Machines", year:2021, rating:7.7, genres:["Animation","Action","Adventure"]},
+  {rank:223,title:"Belfast",                        year:2021, rating:7.3, genres:["Biography","Drama","History"]},
+  {rank:224,title:"Turning Red",                    year:2022, rating:7.0, genres:["Animation","Comedy","Drama"]},
+  {rank:225,title:"The Whale",                      year:2022, rating:7.7, genres:["Drama"]},
+  {rank:226,title:"Tár",                            year:2022, rating:7.5, genres:["Drama","Music","Thriller"]},
+  {rank:227,title:"All Quiet on the Western Front", year:2022, rating:7.8, genres:["Drama","War"]},
+  {rank:228,title:"The Zone of Interest",           year:2023, rating:7.4, genres:["Drama","History","War"]},
+  {rank:229,title:"Poor Things",                    year:2023, rating:7.8, genres:["Comedy","Drama","Romance"]},
+  {rank:230,title:"Past Lives",                     year:2023, rating:7.9, genres:["Drama","Romance"]},
+  {rank:231,title:"Killers of the Flower Moon",     year:2023, rating:7.7, genres:["Crime","Drama","History"]},
+  {rank:232,title:"Anatomy of a Fall",              year:2023, rating:7.7, genres:["Crime","Drama","Mystery"]},
+  {rank:233,title:"The Holdovers",                  year:2023, rating:7.9, genres:["Comedy","Drama"]},
+  {rank:234,title:"American Fiction",               year:2023, rating:7.5, genres:["Comedy","Drama"]},
+  {rank:235,title:"Society of the Snow",            year:2023, rating:7.9, genres:["Adventure","Biography","Drama"]},
+  {rank:236,title:"A Haunting in Venice",           year:2023, rating:6.8, genres:["Crime","Drama","Mystery"]},
+  {rank:237,title:"Conclave",                       year:2024, rating:7.6, genres:["Drama","Mystery","Thriller"]},
+  {rank:238,title:"The Brutalist",                  year:2024, rating:7.7, genres:["Drama","History","Romance"]},
+  {rank:239,title:"A Complete Unknown",             year:2024, rating:7.5, genres:["Biography","Drama","Music"]},
+  {rank:240,title:"Nickel Boys",                    year:2024, rating:7.5, genres:["Drama","History"]},
+  {rank:241,title:"Emilia Pérez",                   year:2024, rating:7.0, genres:["Crime","Drama","Music"]},
+  {rank:242,title:"I'm Still Here",                 year:2024, rating:7.9, genres:["Biography","Drama","History"]},
+  {rank:243,title:"Flow",                           year:2024, rating:8.3, genres:["Animation","Adventure","Fantasy"]},
+  {rank:244,title:"Anora",                          year:2024, rating:7.6, genres:["Comedy","Drama","Romance"]},
+  {rank:245,title:"The Substance",                  year:2024, rating:7.1, genres:["Drama","Horror","Sci-Fi"]},
+  {rank:246,title:"Nosferatu",                      year:2024, rating:7.4, genres:["Drama","Fantasy","Horror"]},
+  {rank:247,title:"A Real Pain",                    year:2024, rating:7.9, genres:["Comedy","Drama"]},
+  {rank:248,title:"September 5",                    year:2024, rating:7.5, genres:["Drama","History","Thriller"]},
+  {rank:249,title:"Wallace & Gromit: Vengeance Most Fowl", year:2024, rating:7.6, genres:["Animation","Comedy","Family"]},
+  {rank:250,title:"Queer",                          year:2024, rating:7.2, genres:["Biography","Drama","Romance"]},
+];
+
+// Remove exact rank duplicates — keep first occurrence per rank
+const seen = new Set();
+const FILMS = MOVIES.filter(m => { if(seen.has(m.rank)) return false; seen.add(m.rank); return true; });
+
+let watched = JSON.parse(localStorage.getItem('watched') || '{}');
+let watchlist = JSON.parse(localStorage.getItem('watchlist') || '{}');
+let currentFiltered = [...FILMS];
+
+function getDecade(year) {
+  if(year < 1960) return 'pre1960';
+  if(year < 1970) return '1960s';
+  if(year < 1980) return '1970s';
+  if(year < 1990) return '1980s';
+  if(year < 2000) return '1990s';
+  if(year < 2010) return '2000s';
+  if(year < 2020) return '2010s';
+  return '2020s';
+}
+
+function filterMovies() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const genre = document.getElementById('genreFilter').value;
+  const decade = document.getElementById('decadeFilter').value;
+  const status = document.getElementById('statusFilter').value;
+
+  currentFiltered = FILMS.filter(m => {
+    if(q && !m.title.toLowerCase().includes(q)) return false;
+    if(genre && !m.genres.includes(genre)) return false;
+    if(decade && getDecade(m.year) !== decade) return false;
+    if(status === 'watched' && !watched[m.rank]) return false;
+    if(status === 'watchlist' && !watchlist[m.rank]) return false;
+    if(status === 'unwatched' && watched[m.rank]) return false;
+    return true;
+  });
+  renderGrid();
+  updateStats();
+}
+
+function renderGrid() {
+  const grid = document.getElementById('movieGrid');
+  if(currentFiltered.length === 0) {
+    grid.innerHTML = '<div class="empty-state"><h3>No movies found</h3><p>Try adjusting your filters</p></div>';
+    return;
+  }
+  grid.innerHTML = currentFiltered.map(m => {
+    const isWatched = watched[m.rank];
+    const isWatchlist = watchlist[m.rank];
+    return `<div class="movie-card ${isWatched?'watched':''} ${isWatchlist&&!isWatched?'watchlist':''}">
+      <div class="card-top">
+        <span class="rank-badge">#${m.rank}</span>
+        <span class="card-title">${m.title}</span>
+      </div>
+      <div class="card-meta">
+        <span>${m.year}</span>
+        <span class="card-rating">★ ${m.rating}</span>
+        ${m.genres.slice(0,2).map(g=>`<span class="card-genre">${g}</span>`).join('')}
+      </div>
+      <div class="card-actions">
+        <button class="action-btn ${isWatched?'active-watched':''}" onclick="toggleWatched(${m.rank})">
+          ${isWatched?'✅ Watched':'○ Mark watched'}
+        </button>
+        <button class="action-btn ${isWatchlist&&!isWatched?'active-watchlist':''}" onclick="toggleWatchlist(${m.rank})">
+          ${isWatchlist&&!isWatched?'🔖 On list':'+ Watchlist'}
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleWatched(rank) {
+  if(watched[rank]) { delete watched[rank]; }
+  else { watched[rank] = true; delete watchlist[rank]; }
+  localStorage.setItem('watched', JSON.stringify(watched));
+  localStorage.setItem('watchlist', JSON.stringify(watchlist));
+  filterMovies();
+}
+
+function toggleWatchlist(rank) {
+  if(watchlist[rank]) { delete watchlist[rank]; }
+  else { watchlist[rank] = true; }
+  localStorage.setItem('watchlist', JSON.stringify(watchlist));
+  filterMovies();
+}
+
+function updateStats() {
+  document.getElementById('countShown').textContent = currentFiltered.length;
+  document.getElementById('countTotal').textContent = FILMS.length;
+  document.getElementById('countWatched').textContent = Object.keys(watched).length;
+  document.getElementById('countWatchlist').textContent = Object.keys(watchlist).length;
+}
+
+function pickRandom() {
+  const pool = currentFiltered.filter(m => !watched[m.rank]);
+  if(pool.length === 0) {
+    alert("You've watched everything in the current filter! Try clearing filters.");
+    return;
+  }
+  const m = pool[Math.floor(Math.random() * pool.length)];
+  document.getElementById('pickRank').textContent = `#${m.rank} on IMDB Top 250`;
+  document.getElementById('pickTitle').textContent = m.title;
+  document.getElementById('pickYear').textContent = m.year;
+  document.getElementById('pickRating').innerHTML = `<span class="star">★</span> ${m.rating} / 10`;
+  document.getElementById('pickGenres').textContent = m.genres.join(' · ');
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closeOverlay(e) {
+  if(!e || e.target === document.getElementById('overlay')) {
+    document.getElementById('overlay').classList.remove('show');
+  }
+}
+
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeOverlay(); });
+
+renderGrid();
+updateStats();
+</script>
+</body>
+</html>
